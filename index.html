@@ -22,6 +22,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gaegu/korean-400.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gaegu/korean-700.min.css" />
 
+  <!-- 카카오톡 공유하기 SDK (공식 2.8.5) -->
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js" integrity="sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj" crossorigin="anonymous"></script>
+
   <style>
     /* 1번 카드 전체 전용 아기 글씨체 (상상토끼 신비7살체) */
     @font-face {
@@ -576,6 +579,21 @@
       color: var(--text-primary);
     }
 
+    /* ================= 카카오톡 공유 버튼 ================= */
+    .share-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn-kakao-share {
+      width: 100%;
+      height: 54px;
+      border-radius: 14px;
+      background-color: #FEE500;
+      color: #191919;
+      box-shadow: 0 4px 14px rgba(17, 17, 17, 0.08);
+    }
+
     /* ================= 푸터 ================= */
     .footer {
       text-align: center;
@@ -982,6 +1000,16 @@
       </div>
     </section>
 
+    <!-- ==================== 카카오톡 공유 버튼 ==================== -->
+    <div class="share-wrap">
+      <button id="kakaoShareBtn" type="button" class="btn btn-kakao-share">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3C6.48 3 2 6.58 2 11C2 13.84 3.87 16.34 6.69 17.76L5.7 21.4C5.62 21.7 5.96 21.94 6.22 21.76L10.56 18.88C11.03 18.96 11.51 19 12 19C17.52 19 22 15.42 22 11C22 6.58 17.52 3 12 3Z" fill="#191919"/>
+        </svg>
+        카카오톡으로 초대장 공유하기
+      </button>
+    </div>
+
     <!-- ==================== 푸터 ==================== -->
     <footer class="footer">
       <p class="footer-title">- 도영이의 첫돌을 함께 축하해주셔서 감사합니다 -</p>
@@ -1304,6 +1332,57 @@
         cards.forEach(function (card) {
           card.classList.add('reveal-ready');
           observer.observe(card);
+        });
+      }
+
+      /* =====================================================================
+       * 7. 카카오톡으로 초대장 공유하기 (URL 말풍선 없이 카드 단독 전송)
+       * ===================================================================== */
+      var KAKAO_JS_KEY = '2d5f1310323821738e37864dddab8da1';
+      var INVITATION_URL = 'https://forstkr.github.io/birthinvitation/';
+      var SHARE_IMAGE_URL = 'https://forstkr.github.io/birthinvitation/images/thumbnail3.png';
+
+      if (window.Kakao && !window.Kakao.isInitialized()) {
+        window.Kakao.init(KAKAO_JS_KEY);
+      }
+
+      var kakaoShareBtn = document.getElementById('kakaoShareBtn');
+      if (kakaoShareBtn) {
+        kakaoShareBtn.addEventListener('click', function () {
+          if (!window.Kakao || !window.Kakao.Share) {
+            showToast('카카오톡 공유 기능을 불러오지 못했어요. 새로고침 후 다시 시도해주세요.');
+            return;
+          }
+          if (!window.Kakao.isInitialized()) {
+            window.Kakao.init(KAKAO_JS_KEY);
+          }
+          try {
+            window.Kakao.Share.sendDefault({
+              objectType: 'feed',
+              content: {
+                title: '최도영의 첫 번째 생일에 초대합니다',
+                description: '2027년 1월 2일 토요일 오후 1시 30분 · 파티앳더시그널',
+                imageUrl: SHARE_IMAGE_URL,
+                imageWidth: 800,
+                imageHeight: 400,
+                link: {
+                  mobileWebUrl: INVITATION_URL,
+                  webUrl: INVITATION_URL
+                }
+              },
+              buttons: [
+                {
+                  title: '초대장 보기',
+                  link: {
+                    mobileWebUrl: INVITATION_URL,
+                    webUrl: INVITATION_URL
+                  }
+                }
+              ]
+            });
+          } catch (err) {
+            showToast('카카오톡 공유 중 오류가 발생했어요.');
+          }
         });
       }
     })();
