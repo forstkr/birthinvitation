@@ -81,7 +81,7 @@
       width: 100%;
       max-width: 450px;
       margin: 0 auto;
-      padding: 16px 14px 48px;
+      padding: 56px 14px 48px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -708,6 +708,90 @@
       cursor: pointer;
     }
 
+    /* ================= 배경음악 BGM 플로팅 버튼 ================= */
+    .bgm-fab {
+      position: fixed;
+      top: 12px;
+      right: max(14px, calc(50% - 211px));
+      z-index: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 17, 17, 0.12);
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text-primary);
+      font-family: var(--font-title);
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(17, 17, 17, 0.08);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .bgm-fab:active {
+      transform: scale(0.96);
+    }
+
+    .bgm-fab.is-playing {
+      background-color: #FFF8EC;
+      border-color: rgba(217, 119, 36, 0.45);
+      color: #B45309;
+    }
+
+    .bgm-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      width: 12px;
+    }
+
+    .bgm-bars span {
+      display: block;
+      width: 2.5px;
+      height: 5px;
+      border-radius: 2px;
+      background-color: currentColor;
+      transition: height 0.2s ease;
+    }
+
+    .bgm-bars span:nth-child(2) { height: 10px; }
+    .bgm-bars span:nth-child(3) { height: 7px; }
+
+    @keyframes bgmBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 12px; }
+    }
+
+    .bgm-fab.is-playing .bgm-bars span:nth-child(1) {
+      animation: bgmBounce 0.75s ease-in-out infinite;
+    }
+
+    .bgm-fab.is-playing .bgm-bars span:nth-child(2) {
+      animation: bgmBounce 0.75s ease-in-out 0.2s infinite;
+    }
+
+    .bgm-fab.is-playing .bgm-bars span:nth-child(3) {
+      animation: bgmBounce 0.75s ease-in-out 0.4s infinite;
+    }
+
+    .yt-bgm-host {
+      position: fixed;
+      bottom: 0;
+      right: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0.001;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: -1;
+    }
+
     /* ================= 토스트 메시지 ================= */
     .toast {
       position: fixed;
@@ -774,7 +858,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .cover-card, .card.reveal-ready, .weather-circle-svg path, .cal-dday-circle path {
+      .cover-card, .card.reveal-ready, .weather-circle-svg path, .cal-dday-circle path, .bgm-fab.is-playing .bgm-bars span {
         animation: none;
         transition: none;
         opacity: 1;
@@ -785,6 +869,17 @@
   </style>
 </head>
 <body>
+  <!-- 배경음악 플로팅 버튼 & 숨겨진 YouTube 플레이어 -->
+  <button id="bgmToggleBtn" type="button" class="bgm-fab" aria-pressed="false" aria-label="배경음악 켜기 또는 끄기">
+    <span class="bgm-bars" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </span>
+    <span id="bgmToggleLabel">BGM 켜기</span>
+  </button>
+  <div class="yt-bgm-host" aria-hidden="true">
+    <div id="ytBgmPlayer"></div>
+  </div>
+
   <main class="invitation-wrap">
 
     <!-- ==================== 1. 메인 커버 (모두 아기 글씨체) ==================== -->
@@ -1385,6 +1480,116 @@
           }
         });
       }
+
+      /* =====================================================================
+       * 8. 배경음악 BGM (YouTube IFrame API · 차노을 - Happy)
+       * ===================================================================== */
+      var YT_VIDEO_ID = '3ThmWULbffE';
+      var bgmBtn = document.getElementById('bgmToggleBtn');
+      var bgmLabel = document.getElementById('bgmToggleLabel');
+      var ytPlayer = null;
+      var ytReady = false;
+      var isBgmPlaying = false;
+      var pendingPlay = false;
+
+      function updateBgmUi(playing) {
+        isBgmPlaying = playing;
+        if (!bgmBtn || !bgmLabel) return;
+        bgmBtn.classList.toggle('is-playing', playing);
+        bgmBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        bgmLabel.textContent = playing ? 'BGM 끄기' : 'BGM 켜기';
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        var playerVars = {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          loop: 1,
+          playlist: YT_VIDEO_ID,
+          playsinline: 1,
+          rel: 0
+        };
+        if (window.location && window.location.protocol && window.location.protocol.indexOf('http') === 0) {
+          playerVars.origin = window.location.origin;
+        }
+
+        ytPlayer = new window.YT.Player('ytBgmPlayer', {
+          width: '1',
+          height: '1',
+          videoId: YT_VIDEO_ID,
+          playerVars: playerVars,
+          events: {
+            onReady: function () {
+              ytReady = true;
+              if (pendingPlay) {
+                pendingPlay = false;
+                try {
+                  ytPlayer.unMute();
+                  ytPlayer.setVolume(65);
+                  ytPlayer.playVideo();
+                } catch (e) {}
+              }
+            },
+            onStateChange: function (event) {
+              if (!window.YT || !window.YT.PlayerState) return;
+              if (event.data === window.YT.PlayerState.PLAYING) {
+                updateBgmUi(true);
+              } else if (event.data === window.YT.PlayerState.PAUSED) {
+                updateBgmUi(false);
+              } else if (event.data === window.YT.PlayerState.ENDED) {
+                ytPlayer.playVideo();
+              }
+            },
+            onError: function () {
+              pendingPlay = false;
+              updateBgmUi(false);
+              showToast('유튜브 음악 재생이 제한되었거나 불러오지 못했어요.');
+            }
+          }
+        });
+      };
+
+      (function loadYouTubeApi() {
+        var tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        document.head.appendChild(tag);
+      })();
+
+      if (bgmBtn) {
+        bgmBtn.addEventListener('click', function () {
+          if (!ytReady || !ytPlayer) {
+            pendingPlay = true;
+            showToast('배경음악을 준비 중이에요. 잠시만 기다려주세요!');
+            return;
+          }
+          if (isBgmPlaying) {
+            ytPlayer.pauseVideo();
+            updateBgmUi(false);
+            showToast('배경음악을 껐어요');
+          } else {
+            try {
+              ytPlayer.unMute();
+              ytPlayer.setVolume(65);
+              ytPlayer.playVideo();
+              updateBgmUi(true);
+              showToast('🎵 차노을 - Happy 재생 중');
+            } catch (err) {
+              updateBgmUi(false);
+              showToast('음악을 재생하지 못했어요. 한 번 더 눌러주세요.');
+            }
+          }
+        });
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && isBgmPlaying && ytPlayer && ytReady) {
+          ytPlayer.pauseVideo();
+          updateBgmUi(false);
+        }
+      });
     })();
   </script>
 </body>
